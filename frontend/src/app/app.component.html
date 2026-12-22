@@ -1,0 +1,285 @@
+<div class="page">
+  <header class="topbar">
+    <div class="brand-block">
+      <div class="brand-mark">SANDE</div>
+      <div class="brand-sub">
+        <div class="title">Unificación de Productos Duplicados</div>
+        <div class="subtitle">Prioridad de proveedores y traspaso de stock</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span class="env-pill">BD: db82943 (prueba)</span>
+    </div>
+  </header>
+
+  <section class="filters-card">
+    <div class="filters-row">
+      <!-- Marca -->
+      <div class="field field-marca">
+        <label class="field-label">Marca</label>
+        <div class="autocomplete" (click)="stopProp($event)">
+          <input
+            class="input"
+            type="text"
+            placeholder="Ej. ENERPAC"
+            [(ngModel)]="marcaQuery"
+            (focus)="onMarcaFocus()"
+            (input)="onMarcaInput()"
+            autocomplete="off" />
+          <button *ngIf="marcaQuery" type="button" class="clear-btn" (click)="limpiarMarca()" title="Limpiar marca">×</button>
+          <div class="dropdown" *ngIf="showMarcaDropdown && marcasFiltradas.length > 0">
+            <button
+              type="button"
+              class="dropdown-item"
+              *ngFor="let m of marcasFiltradas"
+              (mousedown)="seleccionarMarca(m)">
+              {{ m.marca }}
+            </button>
+          </div>
+          <div class="dropdown dropdown-empty" *ngIf="showMarcaDropdown && marcasFiltradas.length === 0 && !marcaLoading">
+            <div class="dropdown-item muted">Sin marcas</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Supplier -->
+      <div class="field field-supplier">
+        <label class="field-label">
+          <span class="s-badge">S</span> Proveedor (Supplier)
+          <span class="selected-pill" *ngIf="selectedProveedor" title="Proveedor seleccionado (idEntidad activo)">
+            ✓ ID {{ selectedProveedor.idEntidad }}
+          </span>
+        </label>
+        <div class="autocomplete" (click)="stopProp($event)">
+          <input
+            class="input"
+            [class.input-selected]="!!selectedProveedor"
+            type="text"
+            placeholder="Buscar proveedor..."
+            [(ngModel)]="proveedorQuery"
+            (focus)="onProveedorFocus()"
+            (input)="onProveedorInput()"
+            autocomplete="off" />
+          <button *ngIf="proveedorQuery || selectedProveedor" type="button" class="clear-btn" (click)="limpiarProveedor()" title="Limpiar proveedor">×</button>
+          <div class="dropdown" *ngIf="showProveedorDropdown && (proveedorLoading || proveedoresSugeridos.length > 0)">
+            <div class="dropdown-item muted" *ngIf="proveedorLoading">Buscando proveedores...</div>
+            <button
+              type="button"
+              class="dropdown-item"
+              *ngFor="let p of proveedoresSugeridos"
+              (mousedown)="seleccionarProveedor(p)">
+              <span class="prov-abbr">{{ p.abreviacion || p.razonSocial }}</span>
+              <span class="prov-rut" *ngIf="p.rut">{{ p.rut }}</span>
+            </button>
+          </div>
+          <div class="dropdown dropdown-empty" *ngIf="showProveedorDropdown && !proveedorLoading && proveedoresSugeridos.length === 0">
+            <div class="dropdown-item muted">Sin proveedores</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- #C -->
+      <div class="field field-small">
+        <label class="field-label">#C</label>
+        <input class="input input-num" type="number" min="0" [(ngModel)]="minClientes" placeholder="0" />
+      </div>
+
+      <!-- GPRS -->
+      <div class="field field-toggles">
+        <label class="field-label">GPRS</label>
+        <div class="chips">
+          <button
+            type="button"
+            class="chip"
+            *ngFor="let t of tiposDisponibles"
+            [class.chip-active]="isTipoActivo(t)"
+            (click)="toggleTipo(t)">
+            {{ t }}
+          </button>
+        </div>
+      </div>
+
+      <!-- #ACDI -->
+      <div class="field field-toggles">
+        <label class="field-label">#ACDI</label>
+        <div class="chips">
+          <button
+            type="button"
+            class="chip"
+            *ngFor="let s of situacionesDisponibles"
+            [class.chip-active]="isSituacionActiva(s)"
+            (click)="toggleSituacion(s)">
+            {{ s }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="field field-actions">
+        <label class="field-label">&nbsp;</label>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" (click)="buscar()" [disabled]="loadingConsulta" title="Buscar (Lupa)">
+            <span class="btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+              </svg>
+            </span>
+            <span>{{ loadingConsulta ? 'Buscando...' : 'Buscar' }}</span>
+          </button>
+          <button
+            type="button"
+            class="btn btn-save"
+            (click)="guardar()"
+            [disabled]="!puedeGuardar"
+            [title]="puedeGuardar ? 'Guardar unificaciones (Diskette)' : 'Asigna al menos un CODIGO N válido para guardar'">
+            <span class="btn-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                <polyline points="7 3 7 8 15 8"></polyline>
+              </svg>
+            </span>
+            <span>{{ saving ? 'Guardando...' : 'Guardar' }}</span>
+            <span class="save-count" *ngIf="filasListasParaUnificar().length > 0">{{ filasListasParaUnificar().length }}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="filters-hint">
+      <span><strong>Flujo:</strong> selecciona Marca/Supplier &rarr; ajusta filtros &rarr; presiona <em>Buscar</em> &rarr; asigna <em>CODIGO N</em> &rarr; <em>Guardar</em>.</span>
+      <span class="hint-right" *ngIf="selectedProveedor">Proveedor seleccionado: <strong>{{ selectedProveedor.abreviacion || selectedProveedor.razonSocial }}</strong> (ID {{ selectedProveedor.idEntidad }})</span>
+    </div>
+  </section>
+
+  <!-- Toast / banner -->
+  <div *ngIf="toast" class="toast" [ngClass]="'toast-' + toast.type">
+    <span class="toast-msg">{{ toast.message }}</span>
+    <button type="button" class="toast-close" (click)="cerrarToast()">×</button>
+  </div>
+
+  <!-- Grid -->
+  <section class="grid-card">
+    <div class="grid-header">
+      <div class="grid-title">
+        Resultados
+        <span class="grid-subtitle" *ngIf="consultado">({{ rows.length }} fila(s) mostradas)</span>
+      </div>
+      <div class="grid-meta">
+        <span class="meta-pill" *ngIf="loadingConsulta">Cargando...</span>
+        <span class="meta-pill muted-pill" *ngIf="!consultado">Ejecuta una búsqueda para ver resultados</span>
+      </div>
+    </div>
+
+    <div class="table-wrap" [class.loading]="loadingConsulta" (scroll)="onTableScroll()">
+      <table class="grid-table">
+        <thead>
+          <tr>
+            <th class="col-seccion">SECCIÓN</th>
+            <th class="col-categoria">CATEGORIA</th>
+            <th class="col-codigo">
+              <div class="codigo-header">
+                <span>CODIGO</span>
+                <span class="total-badge" title="Total de registros">{{ total }}</span>
+              </div>
+            </th>
+            <th class="col-code">CODE</th>
+            <th class="col-producto">PRODUCTO</th>
+            <th class="col-n">#</th>
+            <th class="col-tipo">Tipo</th>
+            <th class="col-sit">Situación</th>
+            <th class="col-fui">FUI</th>
+            <th class="col-marca">MARCA</th>
+            <th class="col-codigon">CODIGO N</th>
+            <th class="col-destino">Destino validado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="!loadingConsulta && rows.length === 0">
+            <td colspan="12" class="empty-row">
+              <span *ngIf="!consultado">Sin datos. Usa los filtros y presiona <strong>Buscar</strong>.</span>
+              <span *ngIf="consultado">No hay productos para los filtros seleccionados.</span>
+            </td>
+          </tr>
+          <tr *ngFor="let row of rows; trackBy: trackByProducto" [class.row-ready]="!!row.destino" [class.row-error]="!!row.errorDestino && !row.destino">
+            <td class="td-seccion">{{ row.seccion }}</td>
+            <td class="td-categoria" [title]="row.categoria || ''">{{ row.categoria }}</td>
+            <td class="td-codigo">
+              <span class="codigo-link">{{ row.codigo }}</span>
+            </td>
+            <td class="td-code">{{ row.code }}</td>
+            <td class="td-producto" [title]="row.producto || ''">
+              <div class="producto-text">{{ row.producto }}</div>
+            </td>
+            <td class="td-n">{{ row.nClientes }}</td>
+            <td class="td-tipo">{{ row.tipo }}</td>
+            <td class="td-sit">{{ row.situacion }}</td>
+            <td class="td-fui">{{ row.fui }}</td>
+            <td class="td-marca">{{ row.marca }}</td>
+            <td class="td-codigon" (click)="stopProp($event)">
+              <div class="codigo-n-wrap">
+                <input
+                  #codigoNInput
+                  class="input input-codigon"
+                  type="text"
+                  placeholder="Buscar código..."
+                  [(ngModel)]="row.codigoNInput"
+                  (input)="onCodigoNInput(row, codigoNInput)"
+                  (focus)="onCodigoNFocus(row, codigoNInput)"
+                  (keydown)="onCodigoNKeydown($event, row)"
+                  [class.input-ready]="!!row.destino"
+                  autocomplete="off" />
+                <button
+                  *ngIf="row.codigoNInput || row.destino"
+                  type="button"
+                  class="clear-btn clear-btn-inline"
+                  title="Limpiar CODIGO N"
+                  (mousedown)="$event.preventDefault()"
+                  (click)="limpiarDestino(row)">×</button>
+                <span class="spinner" *ngIf="row.searching" title="Buscando..."></span>
+
+                <div class="dropdown dropdown-codigon" *ngIf="row.showSuggestions && row.suggestions.length > 0" [ngStyle]="row.dropdownStyle">
+                  <button
+                    type="button"
+                    class="dropdown-item suggestion-item"
+                    *ngFor="let s of row.suggestions; let i = index"
+                    [class.active]="i === row.highlightedIndex"
+                    (mousedown)="$event.preventDefault(); seleccionarDestino(row, s)">
+                    <div class="sug-main">
+                      <span class="sug-codigo">{{ s.codigo }}</span>
+                      <span class="sug-code" *ngIf="s.code">({{ s.code }})</span>
+                      <span class="sug-prov">{{ s.proveedor }}</span>
+                    </div>
+                    <div class="sug-desc">{{ s.producto }}</div>
+                  </button>
+                </div>
+                <div class="dropdown dropdown-codigon dropdown-empty" *ngIf="row.showSuggestions && !row.searching && row.suggestions.length === 0 && row.codigoNInput.trim()" [ngStyle]="row.dropdownStyle">
+                  <div class="dropdown-item muted">Sin coincidencias</div>
+                </div>
+              </div>
+              <div class="cell-error" *ngIf="row.errorDestino && !row.destino">{{ row.errorDestino }}</div>
+            </td>
+            <td class="td-destino" [title]="destinoLabel(row)">
+              <div class="destino-info" *ngIf="row.destino">
+                <span class="destino-proveedor">{{ row.destino.proveedor }}</span>
+                <span class="destino-producto">{{ row.destino.producto }}</span>
+              </div>
+              <span class="destino-empty" *ngIf="!row.destino">—</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid-footer">
+      <div class="footer-left">
+        <span class="legend"><span class="legend-dot ready"></span>Fila lista para unificar</span>
+        <span class="legend"><span class="legend-dot pending"></span>Sin CODIGO N asignado</span>
+      </div>
+      <div class="footer-right">
+        <span *ngIf="filasListasParaUnificar().length > 0"><strong>{{ filasListasParaUnificar().length }}</strong> fila(s) lista(s) para guardar</span>
+      </div>
+    </div>
+  </section>
+</div>

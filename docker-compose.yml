@@ -1,0 +1,22 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: sande-unificacion-backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__DefaultConnection: "${ConnectionStrings__DefaultConnection:-Server=db82943.public.databaseasp.net,1433;Database=db82943;User Id=db82943;Password=Sande1771;Encrypt=True;TrustServerCertificate=True;}"
+      Cors__AllowedOrigins: "${Cors__AllowedOrigins:-http://localhost:4200,http://127.0.0.1:4200}"
+    ports:
+      - "5039:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: sande-unificacion-frontend
+    depends_on:
+      - backend
+    ports:
+      - "4200:80"
